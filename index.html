@@ -141,6 +141,7 @@
     }
     .player-overlay-group { transition: opacity 0.22s ease; }
     .controls-hidden .player-overlay-group { opacity: 0; pointer-events: none; }
+
     #playerStage.is-rotated {
       position: fixed;
       top: 50%;
@@ -155,8 +156,23 @@
     #playerStage:fullscreen, #playerStage:-webkit-full-screen {
       width: 100vw;
       height: 100vh;
+      max-width: none;
       border-radius: 0;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      transform: none;
     }
+    #playerStage.is-rotated:not(:fullscreen):not(:-webkit-full-screen) {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      width: 100vh;
+      height: 100vw;
+      max-width: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+    #playerStage video, #playerStage iframe { touch-action: manipulation; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -225,8 +241,7 @@
   <div class="fixed bottom-1 left-1/2 -translate-x-1/2 z-40">
     <button id="adminOpenBtn" type="button" class="text-[9px] tracking-[.25em] font-extrabold text-slate-400/70 hover:text-rose-600 px-3 py-1">AP</button>
   </div>
-
-  <div id="adminModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm p-3 flex items-center justify-center">
+    <div id="adminModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm p-3 flex items-center justify-center">
     <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-200">
       <div class="p-5 bg-gradient-to-r from-rose-700 to-rose-500 text-white rounded-t-3xl flex items-center justify-between">
         <div><p class="text-[10px] tracking-[.2em] font-bold text-white/70">CRICBANGLA</p><h2 class="text-xl font-extrabold">Admin Panel</h2></div>
@@ -316,13 +331,11 @@
 
       <div class="p-3.5 bg-white">
         <div id="detailScoreCard" class="red-white-detail-card p-5 text-center"></div>
-
         <div class="mt-4">
           <div class="flex items-center gap-2 text-xs font-bold text-rose-600 mb-3">
             <span class="w-2 h-2 rounded-full bg-rose-600 inline-block"></span>
             <span id="liveTickerText">live • just now</span>
           </div>
-
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2">
             <button type="button" data-subtab="facts" class="match-subtab active">Facts</button>
             <button type="button" data-subtab="lineup" class="match-subtab">Lineup</button>
@@ -330,7 +343,6 @@
             <button type="button" data-subtab="h2h" class="match-subtab">H2H</button>
             <button type="button" data-subtab="odd" class="match-subtab">Odd</button>
           </div>
-
           <div id="subtabContentBox" class="mt-3 rounded-2xl bg-[#fff8f9] border border-rose-200/70 p-4"></div>
         </div>
       </div>
@@ -342,7 +354,6 @@
     import { getFirestore, collection, onSnapshot, query, orderBy, doc, getDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-    // CricBangla Firebase Web App configuration
     const firebaseConfig = {
       apiKey: "AIzaSyDqHZnz_UFLLAtMj0M-1nOBNkKp12D_1jU",
       authDomain: "cricbangla-f5bdc.firebaseapp.com",
@@ -464,12 +475,28 @@
       btn.addEventListener("click", (e) => {
         if (btn.getAttribute("href") === "#app-download") {
           e.preventDefault();
-          alert("CricBangla Android App শীঘ্রই আসছে!");
+          alert("অ্যাপ ডাউনলোড লিংক এখনো Admin যোগ করেননি।");
         }
       });
     }
-
-    const q = query(collection(db, "matches"), orderBy("createdAt", "desc"));
+        async function loadAppDownloadLink() {
+      const btn = document.getElementById("downloadAppBtn");
+      try {
+        const snap = await getDoc(doc(db, "settings", "app"));
+        if (snap.exists() && snap.data().apkUrl) {
+          btn.href = snap.data().apkUrl;
+          btn.setAttribute("download", "CricBangla.apk");
+          return;
+        }
+      } catch (_) {}
+      btn.addEventListener("click", (e) => {
+        if (btn.getAttribute("href") === "#app-download") {
+          e.preventDefault();
+          alert("CricBangla Android App শীঘ্রই আসছে!");
+        }
+      });
+        }
+        const q = query(collection(db, "matches"), orderBy("createdAt", "desc"));
     onSnapshot(q, (snapshot) => {
       matches = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       renderMatches();
@@ -724,6 +751,9 @@
       document.getElementById("matchDetailView").classList.add("hidden");
       document.getElementById("homeView").classList.remove("hidden");
       document.getElementById("bottomDock").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+          document.getElementById("bottomDock").classList.remove("hidden");
     });
 
     document.getElementById("centerPlayBtn").addEventListener("click", () => {
@@ -741,17 +771,75 @@
       }
     });
 
-    document.getElementById("rotateScreenBtn").addEventListener("click", async () => {
+    // Tap the video area to show/hide the custom player controls.
+    const playerStage = document.getElementById("playerStage");
+    function togglePlayerControls() {
+      if (isLocked || isIframeMode) return;
+      setControlsVisible(!controlsVisible, controlsVisible ? false : true);
+    }
+    playerStage.addEventListener("click", (event) => {
+      if (event.target === playerStage || event.target === document.getElementById("detailVideo")) {
+        togglePlayerControls();
+      }
+    });
+
+    // Keep controls available after playback starts; hide them automatically after a short delay.
+    document.getElementById("detailVideo").addEventListener("playing", () => {
+      isPlaying = true;
+      document.getElementById("centerPlayBtn").textContent = "❚❚";
+      setControlsVisible(true, true);
+    });
+    document.getElementById("detailVideo").addEventListener("pause", () => {
+      isPlaying = false;
+      document.getElementById("centerPlayBtn").textContent = "▶";
+      setControlsVisible(true, false);
+    });
+
+    document.getElementById("lockOverlayBtn").addEventListener("click", (event) => {
+      event.stopPropagation();
+      isLocked = !isLocked;
+      document.getElementById("lockOverlayBtn").textContent = isLocked ? "🔓" : "🔒";
+      setControlsVisible(true, false);
+    });
+
+    document.getElementById("rotateScreenBtn").addEventListener("click", async (event) => {
+      event.stopPropagation();
       const stage = document.getElementById("playerStage");
+      const video = document.getElementById("detailVideo");
       try {
-        if (document.fullscreenElement) { await document.exitFullscreen(); exitRotatedStage(); return; }
-        if (stage.requestFullscreen) await stage.requestFullscreen();
-        isRotated = true;
-        stage.classList.add("is-rotated");
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          exitRotatedStage();
+          return;
+        }
+        if (stage.requestFullscreen) {
+          await stage.requestFullscreen();
+          try {
+            if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape");
+            stage.classList.remove("is-rotated");
+            isRotated = false;
+          } catch (_) {
+            isRotated = true;
+            stage.classList.add("is-rotated");
+          }
+        } else if (video.webkitEnterFullscreen) {
+          video.webkitEnterFullscreen();
+        } else {
+          isRotated = !isRotated;
+          stage.classList.toggle("is-rotated", isRotated);
+        }
       } catch (_) {
         isRotated = !isRotated;
         stage.classList.toggle("is-rotated", isRotated);
       }
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && isRotated) exitRotatedStage();
+    });
+    document.addEventListener("webkitfullscreenchange", () => {
+      if (!document.webkitFullscreenElement && isRotated) exitRotatedStage();
     });
 
     document.querySelectorAll(".match-subtab").forEach(btn => {
@@ -765,9 +853,11 @@
     document.getElementById("sport-all").addEventListener("click", () => setSport("all"));
     document.getElementById("sport-cricket").addEventListener("click", () => setSport("cricket"));
     document.getElementById("sport-football").addEventListener("click", () => setSport("football"));
+
     document.getElementById("tab-all").addEventListener("click", () => setStatus("all"));
     document.getElementById("tab-live").addEventListener("click", () => setStatus("live"));
     document.getElementById("tab-coming").addEventListener("click", () => setStatus("coming"));
+
     document.getElementById("dock-live").addEventListener("click", () => setStatus("live"));
     document.getElementById("dock-coming").addEventListener("click", () => setStatus("coming"));
     document.getElementById("dock-cricket").addEventListener("click", () => setSport("cricket"));
@@ -789,6 +879,7 @@
       if (user && !allowed) signOut(auth);
       if (allowed) renderAdminMatchList();
     }
+
     onAuthStateChanged(auth, refreshAdminState);
 
     document.getElementById("adminOpenBtn").addEventListener("click", () => {
@@ -796,12 +887,16 @@
       adminLoginMessage.textContent = "";
       document.body.style.overflow = "hidden";
     });
+
     function closeAdminModal() {
       adminModal.classList.add("hidden");
       document.body.style.overflow = "";
     }
+
     document.getElementById("adminCloseBtn").addEventListener("click", closeAdminModal);
-    adminModal.addEventListener("click", e => { if (e.target === adminModal) closeAdminModal(); });
+    adminModal.addEventListener("click", e => {
+      if (e.target === adminModal) closeAdminModal();
+    });
 
     document.getElementById("adminLoginBtn").addEventListener("click", async () => {
       const password = document.getElementById("adminPassword").value;
@@ -816,55 +911,84 @@
         console.error("Admin login failed:", error);
       }
     });
+
     document.getElementById("adminLogoutBtn").addEventListener("click", () => signOut(auth));
 
     document.getElementById("addMatchForm").addEventListener("submit", async e => {
       e.preventDefault();
+
       if (!auth.currentUser || auth.currentUser.email !== ADMIN_EMAIL) {
-        adminPublishMessage.textContent = "Admin verification প্রয়োজন।"; return;
+        adminPublishMessage.textContent = "Admin verification প্রয়োজন.";
+        return;
       }
+
       const streamUrl = extractEmbedUrl(document.getElementById("adminStream").value);
       if (!/^https:\/\//i.test(streamUrl)) {
-        adminPublishMessage.textContent = "সঠিক HTTPS Stream URL দাও।"; return;
+        adminPublishMessage.textContent = "সঠিক HTTPS Stream URL দাও।";
+        return;
       }
+
       const sport = document.getElementById("adminSport").value;
       const status = document.getElementById("adminStatus").value;
       const team1 = document.getElementById("adminTeam1").value.trim();
       const team2 = document.getElementById("adminTeam2").value.trim();
       const league = document.getElementById("adminLeague").value.trim();
       const btn = document.getElementById("publishMatchBtn");
-      btn.disabled = true; adminPublishMessage.textContent = "প্রকাশ হচ্ছে…";
+
+      btn.disabled = true;
+      adminPublishMessage.textContent = "প্রকাশ হচ্ছে…";
+
       try {
         await addDoc(collection(db, "matches"), {
-          sport, status, team1, team2, league, streamUrl,
+          sport,
+          status,
+          team1,
+          team2,
+          league,
+          streamUrl,
           score: status === "live" ? "LIVE" : "VS",
           clock: status === "live" ? "LIVE" : "Coming Soon",
           schedule: status === "live" ? "Live now" : "Coming soon",
           channels: [{ name: "Main", url: streamUrl }],
           createdAt: serverTimestamp()
         });
+
         e.target.reset();
         adminPublishMessage.textContent = "ম্যাচ প্রকাশ হয়েছে। সবার ওয়েবসাইটে sync হবে।";
         renderAdminMatchList();
       } catch (error) {
         adminPublishMessage.textContent = "প্রকাশ হয়নি। Firebase config ও Firestore Rules পরীক্ষা করো।";
         console.error(error);
-      } finally { btn.disabled = false; }
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     function renderAdminMatchList() {
       const box = document.getElementById("adminMatchList");
       if (!currentAdmin) return;
-      box.innerHTML = matches.length ? matches.slice(0,30).map(m =>
-        `<div class="flex items-center justify-between gap-2 bg-slate-50 border rounded-lg p-2">
-          <span class="min-w-0 truncate">${m.team1 || ""} vs ${m.team2 || ""} · ${m.status || ""}</span>
-          <button type="button" data-delete-match="${m.id}" class="shrink-0 text-rose-600 font-bold">Delete</button>
-        </div>`).join("") : `<p class="text-slate-500">এখনো ম্যাচ নেই।</p>`;
-      box.querySelectorAll("[data-delete-match]").forEach(btn => btn.addEventListener("click", async () => {
-        if (!confirm("এই ম্যাচটি মুছে ফেলবে?")) return;
-        try { await deleteDoc(doc(db, "matches", btn.dataset.deleteMatch)); renderAdminMatchList(); }
-        catch (error) { alert("মুছতে পারিনি। Firestore permission পরীক্ষা করো।"); console.error(error); }
-      }));
+
+      box.innerHTML = matches.length
+        ? matches.slice(0, 30).map(m =>
+          `<div class="flex items-center justify-between gap-2 bg-slate-50 border rounded-lg p-2">
+            <span class="min-w-0 truncate">${m.team1 || ""} vs ${m.team2 || ""} · ${m.status || ""}</span>
+            <button type="button" data-delete-match="${m.id}" class="shrink-0 text-rose-600 font-bold">Delete</button>
+          </div>`
+        ).join("")
+        : `<p class="text-slate-500">এখনো ম্যাচ নেই।</p>`;
+
+      box.querySelectorAll("[data-delete-match]").forEach(btn =>
+        btn.addEventListener("click", async () => {
+          if (!confirm("এই ম্যাচটি মুছে ফেলবে?")) return;
+          try {
+            await deleteDoc(doc(db, "matches", btn.dataset.deleteMatch));
+            renderAdminMatchList();
+          } catch (error) {
+            alert("মুছতে পারিনি। Firestore permission পরীক্ষা করো।");
+            console.error(error);
+          }
+        })
+      );
     }
 
     loadAppDownloadLink();
