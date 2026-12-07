@@ -149,6 +149,7 @@
     }
     .player-overlay-group { transition: opacity 0.22s ease; }
     .controls-hidden .player-overlay-group { opacity: 0; pointer-events: none; }
+    .is-locked .player-overlay-group { opacity: 0 !important; pointer-events: none !important; }
     #playerStage.is-rotated {
       position: fixed;
       top: 50%;
@@ -164,6 +165,7 @@
       width: 100vw;
       height: 100vh;
       border-radius: 0;
+      max-width: none;
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -275,41 +277,52 @@
   <section id="matchDetailView" class="hidden max-w-2xl mx-auto px-3 sm:px-4 pt-3 pb-16">
     <div class="bg-white text-slate-900 rounded-3xl overflow-hidden border border-slate-200 shadow-xl">
       <div id="playerStage" class="relative w-full h-56 sm:h-64 bg-black overflow-hidden select-none">
-        <video id="detailVideo" class="w-full h-full object-cover bg-black" playsinline></video>
+        <video id="detailVideo" class="w-full h-full object-contain bg-black" playsinline></video>
         <iframe id="detailIframe" class="hidden w-full h-full border-0 bg-black" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+
+        <!-- Lock Unlock Chip (shown only when locked & tapped) -->
+        <button id="unlockChipBtn" type="button" class="hidden absolute top-3 right-3 z-40 bg-black/75 hover:bg-rose-600 text-white text-xs font-extrabold px-3 py-1.5 rounded-full border border-white/20 shadow cursor-pointer">
+          🔒 Locked · Tap to Unlock
+        </button>
+
+        <!-- Quality Menu Popover -->
+        <div id="qualityMenu" class="hidden absolute top-12 right-3 z-40 w-40 bg-slate-900/95 text-white rounded-xl border border-white/15 shadow-2xl p-1.5 text-xs">
+          <div class="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-white/10 mb-1">Quality</div>
+          <div id="qualityOptionsList" class="space-y-0.5"></div>
+        </div>
 
         <div id="playerCenterBadge" class="hidden pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 bg-black/80 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
           <span>Fit</span>
         </div>
 
-        <div id="playerTopControls" class="player-overlay-group absolute top-0 inset-x-0 z-20 flex items-center justify-between px-3.5 pt-3 text-white bg-gradient-to-b from-black/70 to-transparent pb-4">
-          <button type="button" id="backToHomeBtn" class="w-8 h-8 rounded-full bg-black/40 hover:bg-white/20 flex items-center justify-center text-lg cursor-pointer" title="Back">←</button>
-          <div class="flex items-center gap-3.5 text-sm">
-            <button type="button" id="gridViewBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Multi View">⊞</button>
-            <button type="button" id="settingsBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Quality">⚙</button>
-            <button type="button" id="castBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Cast">⎚</button>
-            <button type="button" id="pipBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Mini Mode">⧉</button>
+        <div id="playerTopControls" class="player-overlay-group absolute top-0 inset-x-0 z-20 flex items-center justify-between px-3.5 pt-3 text-white bg-gradient-to-b from-black/75 to-transparent pb-4">
+          <button type="button" id="backToHomeBtn" class="w-8 h-8 rounded-full bg-black/45 hover:bg-white/20 flex items-center justify-center text-lg cursor-pointer" title="Back">←</button>
+          <div class="flex items-center gap-2.5 sm:gap-3.5 text-sm">
+            <button type="button" id="settingsBtn" class="hover:bg-white/15 px-2 py-0.5 rounded cursor-pointer text-xs font-bold" title="Quality">⚙ Quality</button>
+            <button type="button" id="pipBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Picture in Picture">⧉</button>
             <button type="button" id="lockOverlayBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Lock Controls">🔒</button>
+            <button type="button" id="fullscreenBtn" class="hover:bg-white/15 px-1.5 py-0.5 rounded cursor-pointer" title="Fullscreen">⛶</button>
           </div>
         </div>
 
-        <div id="playerCenterControls" class="player-overlay-group absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center justify-center gap-7">
-          <button type="button" id="fitToggleBtn" class="text-white/95 hover:scale-110 transition text-lg font-bold cursor-pointer" title="Fit / Fill">⤢</button>
-          <button type="button" id="rewindBtn" class="text-white/95 hover:scale-110 transition text-xl font-bold cursor-pointer" title="-10s">⏮</button>
-          <button type="button" id="centerPlayBtn" class="w-12 h-12 rounded-full bg-black/55 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white text-lg font-extrabold hover:scale-105 transition cursor-pointer" title="Play / Pause">▶</button>
-          <button type="button" id="forwardBtn" class="text-white/95 hover:scale-110 transition text-xl font-bold cursor-pointer" title="+10s">⏭</button>
-          <button type="button" id="rotateScreenBtn" class="text-white/95 hover:scale-110 transition text-lg font-bold cursor-pointer" title="Rotate / Expand">⛶</button>
+        <div id="playerCenterControls" class="player-overlay-group absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center justify-center gap-6 sm:gap-7">
+          <button type="button" id="fitToggleBtn" class="text-white/95 hover:scale-110 transition text-base sm:text-lg font-bold cursor-pointer" title="Fit / Fill">⤢</button>
+          <button type="button" id="rewindBtn" class="text-white/95 hover:scale-110 transition text-lg sm:text-xl font-bold cursor-pointer" title="-10s">⏮</button>
+          <button type="button" id="centerPlayBtn" class="w-12 h-12 rounded-full bg-black/60 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white text-lg font-extrabold hover:scale-105 transition cursor-pointer" title="Play / Pause">▶</button>
+          <button type="button" id="forwardBtn" class="text-white/95 hover:scale-110 transition text-lg sm:text-xl font-bold cursor-pointer" title="+10s">⏭</button>
+          <button type="button" id="rotateScreenBtn" class="text-white/95 hover:scale-110 transition text-base sm:text-lg font-bold cursor-pointer" title="Landscape Rotate">↻</button>
         </div>
 
-        <div id="playerBottomControls" class="player-overlay-group absolute bottom-0 inset-x-0 z-20 px-3.5 pb-2 pt-5 bg-gradient-to-t from-black/85 to-transparent">
-          <div class="flex items-center justify-between text-[11px] font-bold text-white/95 mb-1">
-            <span id="currentTimeLabel">LIVE</span>
-            <div class="flex items-center gap-2">
-              <span id="durationLabel">HD</span>
-              <button type="button" id="toggleAudioBtn" class="text-sm cursor-pointer" title="Mute / Unmute">🔊</button>
+        <div id="playerBottomControls" class="player-overlay-group absolute bottom-0 inset-x-0 z-20 px-3.5 pb-2.5 pt-6 bg-gradient-to-t from-black/85 to-transparent">
+          <div class="flex items-center justify-between text-[11px] font-bold text-white/95 mb-1.5">
+            <span id="currentTimeLabel">00:00</span>
+            <div class="flex items-center gap-2.5">
+              <span id="qualityBadgeLabel" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px]">AUTO</span>
+              <span id="durationLabel">00:00</span>
+              <button type="button" id="toggleAudioBtn" class="text-sm cursor-pointer" title="Sound On / Off">🔊</button>
             </div>
           </div>
-          <input id="progressScrubber" type="range" min="0" max="100" value="100" class="w-full h-1 accent-rose-600 cursor-pointer" />
+          <input id="progressScrubber" type="range" min="0" max="100" step="0.1" value="0" class="w-full h-1.5 accent-rose-600 cursor-pointer rounded-lg" />
         </div>
       </div>
 
@@ -350,7 +363,6 @@
     import { getFirestore, collection, onSnapshot, query, orderBy, doc, getDoc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-    // CricBangla Firebase Web App configuration
     const firebaseConfig = {
       apiKey: "AIzaSyDqHZnz_UFLLAtMj0M-1nOBNkKp12D_1jU",
       authDomain: "cricbangla-f5bdc.firebaseapp.com",
@@ -438,9 +450,32 @@
     let controlsVisible = true;
     let isFitMode = true;
     let isRotated = false;
+    let isScrubbing = false;
     let tickerInterval = null;
     let hideControlsTimer = null;
+    let unlockChipTimer = null;
     let secondsAgo = 0;
+
+    const AUTO_HIDE_DELAY = 4000; // 4 seconds without touch
+
+    const stageEl = document.getElementById("playerStage");
+    const videoEl = document.getElementById("detailVideo");
+    const iframeEl = document.getElementById("detailIframe");
+    const qualityMenuEl = document.getElementById("qualityMenu");
+    const unlockChipBtn = document.getElementById("unlockChipBtn");
+    const progressScrubber = document.getElementById("progressScrubber");
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "00:00";
+      const total = Math.floor(sec);
+      const hrs = Math.floor(total / 3600);
+      const mins = Math.floor((total % 3600) / 60);
+      const secs = total % 60;
+      if (hrs > 0) {
+        return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
 
     function extractEmbedUrl(rawInput) {
       const val = (rawInput || "").trim();
@@ -483,13 +518,24 @@
       renderMatches();
     });
 
-    function setControlsVisible(visible, autoHide = true) {
-      const stage = document.getElementById("playerStage");
-      controlsVisible = visible;
-      stage.classList.toggle("controls-hidden", !visible);
+    function scheduleAutoHide() {
       clearTimeout(hideControlsTimer);
-      if (visible && autoHide && isPlaying && !isLocked && !isIframeMode) {
-        hideControlsTimer = setTimeout(() => setControlsVisible(false, false), 3500);
+      if (controlsVisible && isPlaying && !isLocked && !isIframeMode && qualityMenuEl.classList.contains("hidden")) {
+        hideControlsTimer = setTimeout(() => {
+          setControlsVisible(false, false);
+        }, AUTO_HIDE_DELAY);
+      }
+    }
+
+    function setControlsVisible(visible, autoHide = true) {
+      if (isLocked) return;
+      controlsVisible = visible;
+      stageEl.classList.toggle("controls-hidden", !visible);
+      if (!visible) {
+        qualityMenuEl.classList.add("hidden");
+        clearTimeout(hideControlsTimer);
+      } else if (autoHide) {
+        scheduleAutoHide();
       }
     }
 
@@ -499,6 +545,341 @@
       badge.classList.remove("hidden");
       clearTimeout(badge._timer);
       badge._timer = setTimeout(() => badge.classList.add("hidden"), 900);
+    }
+
+    function setLockState(locked) {
+      isLocked = locked;
+      stageEl.classList.toggle("is-locked", locked);
+      qualityMenuEl.classList.add("hidden");
+      clearTimeout(hideControlsTimer);
+      clearTimeout(unlockChipTimer);
+
+      if (locked) {
+        unlockChipBtn.classList.remove("hidden");
+        showCenterBadge("🔒 Controls Locked");
+        unlockChipTimer = setTimeout(() => {
+          unlockChipBtn.classList.add("hidden");
+        }, 2500);
+      } else {
+        unlockChipBtn.classList.add("hidden");
+        controlsVisible = true;
+        stageEl.classList.remove("controls-hidden");
+        showCenterBadge("🔓 Unlocked");
+        scheduleAutoHide();
+      }
+    }
+
+    // Single tap on stage: toggle controls (or show unlock chip if locked)
+    stageEl.addEventListener("click", (e) => {
+      if (isIframeMode) return;
+      if (e.target.closest("button, input, #qualityMenu")) return;
+
+      if (isLocked) {
+        unlockChipBtn.classList.remove("hidden");
+        clearTimeout(unlockChipTimer);
+        unlockChipTimer = setTimeout(() => {
+          unlockChipBtn.classList.add("hidden");
+        }, 2500);
+        return;
+      }
+
+      if (!qualityMenuEl.classList.contains("hidden")) {
+        qualityMenuEl.classList.add("hidden");
+        scheduleAutoHide();
+        return;
+      }
+
+      setControlsVisible(!controlsVisible, true);
+    });
+
+    // Reset auto-hide timer on any touch/pointer activity inside stage
+    stageEl.addEventListener("pointerdown", () => {
+      if (!isLocked && controlsVisible && isPlaying) {
+        scheduleAutoHide();
+      }
+    }, { passive: true });
+
+    document.getElementById("lockOverlayBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLockState(!isLocked);
+    });
+
+    unlockChipBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLockState(false);
+    });
+
+    // Play / Pause
+    function togglePlayPause() {
+      if (isIframeMode) return;
+      if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
+    }
+
+    document.getElementById("centerPlayBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePlayPause();
+    });
+
+    videoEl.addEventListener("play", () => {
+      isPlaying = true;
+      document.getElementById("centerPlayBtn").textContent = "❚❚";
+      scheduleAutoHide();
+    });
+
+    videoEl.addEventListener("pause", () => {
+      isPlaying = false;
+      document.getElementById("centerPlayBtn").textContent = "▶";
+      clearTimeout(hideControlsTimer);
+      setControlsVisible(true, false);
+    });
+
+    // Rewind / Forward (-10s / +10s)
+    document.getElementById("rewindBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!isFinite(videoEl.duration)) return;
+      videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+      showCenterBadge("⏮ -10s");
+      scheduleAutoHide();
+    });
+
+    document.getElementById("forwardBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!isFinite(videoEl.duration)) return;
+      videoEl.currentTime = Math.min(videoEl.duration, videoEl.currentTime + 10);
+      showCenterBadge("⏭ +10s");
+      scheduleAutoHide();
+    });
+
+    // Fit / Fill toggle
+    document.getElementById("fitToggleBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      isFitMode = !isFitMode;
+      videoEl.classList.toggle("object-contain", isFitMode);
+      videoEl.classList.toggle("object-cover", !isFitMode);
+      showCenterBadge(isFitMode ? "Fit Screen" : "Fill Screen");
+      scheduleAutoHide();
+    });
+
+    // Volume Mute / Unmute
+    const audioBtn = document.getElementById("toggleAudioBtn");
+    function syncAudioIcon() {
+      const muted = videoEl.muted || videoEl.volume === 0;
+      audioBtn.textContent = muted ? "🔇" : "🔊";
+    }
+    audioBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      videoEl.muted = !videoEl.muted;
+      if (!videoEl.muted && videoEl.volume === 0) videoEl.volume = 1;
+      syncAudioIcon();
+      showCenterBadge(videoEl.muted ? "🔇 Sound Off" : "🔊 Sound On");
+      scheduleAutoHide();
+    });
+    videoEl.addEventListener("volumechange", syncAudioIcon);
+
+    // Progress Bar & Seek
+    function updateProgressBar() {
+      const dur = videoEl.duration;
+      if (isFinite(dur) && dur > 0) {
+        progressScrubber.disabled = false;
+        if (!isScrubbing) {
+          progressScrubber.value = String((videoEl.currentTime / dur) * 100);
+        }
+        document.getElementById("currentTimeLabel").textContent = formatTime(videoEl.currentTime);
+        document.getElementById("durationLabel").textContent = formatTime(dur);
+      } else {
+        // Live stream without finite duration
+        progressScrubber.disabled = true;
+        progressScrubber.value = "100";
+        document.getElementById("currentTimeLabel").textContent = "● LIVE";
+        document.getElementById("durationLabel").textContent = "LIVE";
+      }
+    }
+
+    videoEl.addEventListener("loadedmetadata", updateProgressBar);
+    videoEl.addEventListener("durationchange", updateProgressBar);
+    videoEl.addEventListener("timeupdate", updateProgressBar);
+
+    progressScrubber.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      if (!progressScrubber.disabled) {
+        isScrubbing = true;
+        clearTimeout(hideControlsTimer);
+      }
+    });
+
+    progressScrubber.addEventListener("input", (e) => {
+      e.stopPropagation();
+      if (!isFinite(videoEl.duration) || videoEl.duration <= 0) return;
+      const targetTime = (parseFloat(progressScrubber.value) / 100) * videoEl.duration;
+      document.getElementById("currentTimeLabel").textContent = formatTime(targetTime);
+    });
+
+    progressScrubber.addEventListener("change", (e) => {
+      e.stopPropagation();
+      if (isFinite(videoEl.duration) && videoEl.duration > 0) {
+        videoEl.currentTime = (parseFloat(progressScrubber.value) / 100) * videoEl.duration;
+      }
+      isScrubbing = false;
+      scheduleAutoHide();
+    });
+
+    // Quality Selector (HLS levels)
+    function buildQualityMenu() {
+      const listEl = document.getElementById("qualityOptionsList");
+      const badgeEl = document.getElementById("qualityBadgeLabel");
+
+      if (!hlsInstance || !hlsInstance.levels || hlsInstance.levels.length <= 1) {
+        badgeEl.textContent = "AUTO";
+        listEl.innerHTML = `<div class="px-2.5 py-2 text-slate-300 text-[11px]">এই Stream-এ আলাদা Quality নেই (Auto)।</div>`;
+        return;
+      }
+
+      const currentLevel = hlsInstance.currentLevel;
+      badgeEl.textContent = currentLevel === -1
+        ? "AUTO"
+        : (hlsInstance.levels[currentLevel]?.height ? `${hlsInstance.levels[currentLevel].height}p` : `L${currentLevel + 1}`);
+
+      const items = [
+        { level: -1, label: "Auto (Adaptive)" },
+        ...hlsInstance.levels
+          .map((lvl, idx) => ({
+            level: idx,
+            label: lvl.height ? `${lvl.height}p` : `${Math.round((lvl.bitrate || 0) / 1000)} kbps`,
+            height: lvl.height || 0
+          }))
+          .sort((a, b) => b.height - a.height)
+      ];
+
+      listEl.innerHTML = items.map(item => {
+        const active = hlsInstance.currentLevel === item.level;
+        return `
+          <button type="button" data-hls-level="${item.level}" class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between ${active ? 'bg-rose-600 text-white font-bold' : 'hover:bg-white/10 text-white'} cursor-pointer">
+            <span>${item.label}</span>
+            <span>${active ? '✓' : ''}</span>
+          </button>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-hls-level]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const lvl = parseInt(btn.dataset.hlsLevel, 10);
+          hlsInstance.currentLevel = lvl;
+          const chosenLabel = lvl === -1
+            ? "AUTO"
+            : (hlsInstance.levels[lvl]?.height ? `${hlsInstance.levels[lvl].height}p` : `L${lvl + 1}`);
+          badgeEl.textContent = chosenLabel;
+          qualityMenuEl.classList.add("hidden");
+          showCenterBadge(`Quality: ${chosenLabel}`);
+          scheduleAutoHide();
+        });
+      });
+    }
+
+    document.getElementById("settingsBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      buildQualityMenu();
+      const willOpen = qualityMenuEl.classList.contains("hidden");
+      qualityMenuEl.classList.toggle("hidden", !willOpen);
+      if (willOpen) {
+        clearTimeout(hideControlsTimer);
+      } else {
+        scheduleAutoHide();
+      }
+    });
+
+    // Rotate to Mobile Landscape Mode
+    async function rotateToLandscape() {
+      try {
+        if (!document.fullscreenElement && stageEl.requestFullscreen) {
+          await stageEl.requestFullscreen();
+        }
+      } catch (_) {}
+
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("landscape");
+          isRotated = true;
+          showCenterBadge("↻ Landscape Mode");
+          return;
+        }
+      } catch (_) {}
+
+      // Fallback CSS rotation if orientation lock is restricted by browser
+      isRotated = !isRotated;
+      stageEl.classList.toggle("is-rotated", isRotated);
+      showCenterBadge(isRotated ? "↻ Landscape View" : "↺ Portrait View");
+    }
+
+    document.getElementById("rotateScreenBtn").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await rotateToLandscape();
+      scheduleAutoHide();
+    });
+
+    // Fullscreen Toggle
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          exitRotatedStage();
+          showCenterBadge("Exited Fullscreen");
+        } else if (stageEl.requestFullscreen) {
+          await stageEl.requestFullscreen();
+          showCenterBadge("⛶ Fullscreen");
+        } else if (videoEl.webkitEnterFullscreen) {
+          videoEl.webkitEnterFullscreen();
+        }
+      } catch (_) {
+        isRotated = !isRotated;
+        stageEl.classList.toggle("is-rotated", isRotated);
+      }
+    }
+
+    document.getElementById("fullscreenBtn").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await toggleFullscreen();
+      scheduleAutoHide();
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && isRotated) {
+        exitRotatedStage();
+      }
+    });
+
+    // Picture in Picture (PiP)
+    document.getElementById("pipBtn").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (isIframeMode) {
+        alert("Iframe/Embed স্ট্রিমে সরাসরি Picture-in-Picture সমর্থিত নয়।");
+        return;
+      }
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+          showCenterBadge("Exited PiP");
+        } else if (document.pictureInPictureEnabled && videoEl.requestPictureInPicture) {
+          await videoEl.requestPictureInPicture();
+          showCenterBadge("⧉ Picture in Picture");
+        } else {
+          alert("আপনার ব্রাউজারে Picture-in-Picture সমর্থিত নয়।");
+        }
+      } catch (err) {
+        console.warn("PiP error:", err);
+        alert("এই ভিডিওতে Picture-in-Picture চালু করা যাচ্ছে না।");
+      }
+      scheduleAutoHide();
+    });
+
+    function exitRotatedStage() {
+      isRotated = false;
+      stageEl.classList.remove("is-rotated");
+      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
     }
 
     function setSport(sport) {
@@ -571,18 +952,14 @@
       });
     }
 
-    function exitRotatedStage() {
-      isRotated = false;
-      document.getElementById("playerStage").classList.remove("is-rotated");
-      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
-    }
-
     function openMatchDetail(matchObj) {
       activeMatch = matchObj;
       activeSubtab = "facts";
       secondsAgo = 0;
       isLocked = false;
-      document.getElementById("lockOverlayBtn").textContent = "🔒";
+      stageEl.classList.remove("is-locked");
+      unlockChipBtn.classList.add("hidden");
+      qualityMenuEl.classList.add("hidden");
       exitRotatedStage();
 
       document.getElementById("homeView").classList.add("hidden");
@@ -675,91 +1052,80 @@
     }
 
     function loadDetailStream(rawUrl) {
-      const video = document.getElementById("detailVideo");
-      const iframe = document.getElementById("detailIframe");
       const extBar = document.getElementById("externalStreamBar");
       const extBtn = document.getElementById("externalStreamBtn");
-      let streamUrl = extractEmbedUrl(rawUrl);
+      const streamUrl = extractEmbedUrl(rawUrl);
       const isProxied = streamUrl.includes("/stream?url=");
       const isHls = streamUrl.toLowerCase().includes(".m3u8") || isProxied;
 
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
-      video.pause();
+      videoEl.pause();
+      progressScrubber.value = "0";
+      document.getElementById("currentTimeLabel").textContent = "00:00";
+      document.getElementById("durationLabel").textContent = "00:00";
+      document.getElementById("qualityBadgeLabel").textContent = "AUTO";
 
       if (isDirectVideoFile(streamUrl)) {
         isIframeMode = false;
         extBar.classList.add("hidden");
-        iframe.src = "about:blank";
-        iframe.classList.add("hidden");
-        video.classList.remove("hidden");
+        iframeEl.src = "about:blank";
+        iframeEl.classList.add("hidden");
+        videoEl.classList.remove("hidden");
         document.getElementById("playerCenterControls").classList.remove("hidden");
         document.getElementById("playerBottomControls").classList.remove("hidden");
 
         if (window.Hls && window.Hls.isSupported() && isHls) {
           hlsInstance = new window.Hls();
           hlsInstance.loadSource(streamUrl);
-          hlsInstance.attachMedia(video);
+          hlsInstance.attachMedia(videoEl);
+          hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            buildQualityMenu();
+            videoEl.play().catch(() => {});
+          });
+          hlsInstance.on(window.Hls.Events.LEVEL_SWITCHED, () => {
+            buildQualityMenu();
+          });
         } else {
-          video.src = streamUrl;
+          videoEl.src = streamUrl;
+          videoEl.play().catch(() => {});
         }
         isPlaying = false;
         document.getElementById("centerPlayBtn").textContent = "▶";
-        setControlsVisible(true, false);
+        setControlsVisible(true, true);
       } else {
         isIframeMode = true;
         extBtn.href = streamUrl;
         extBar.classList.remove("hidden");
-        video.removeAttribute("src");
-        video.classList.add("hidden");
-        iframe.classList.remove("hidden");
-        iframe.src = streamUrl;
+        videoEl.removeAttribute("src");
+        videoEl.classList.add("hidden");
+        iframeEl.classList.remove("hidden");
+        iframeEl.src = streamUrl;
         document.getElementById("playerCenterControls").classList.add("hidden");
         document.getElementById("playerBottomControls").classList.add("hidden");
         setControlsVisible(true, false);
       }
     }
 
-    document.getElementById("backToHomeBtn").addEventListener("click", () => {
+    document.getElementById("backToHomeBtn").addEventListener("click", async () => {
       clearTimeout(hideControlsTimer);
+      clearTimeout(unlockChipTimer);
       if (tickerInterval) clearInterval(tickerInterval);
+      isLocked = false;
+      stageEl.classList.remove("is-locked");
+      unlockChipBtn.classList.add("hidden");
       exitRotatedStage();
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      const video = document.getElementById("detailVideo");
-      const iframe = document.getElementById("detailIframe");
-      video.pause();
-      iframe.src = "about:blank";
+      if (document.pictureInPictureElement && document.exitPictureInPicture) {
+        try { await document.exitPictureInPicture(); } catch (_) {}
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        try { await document.exitFullscreen(); } catch (_) {}
+      }
+      videoEl.pause();
+      iframeEl.src = "about:blank";
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
       document.getElementById("matchDetailView").classList.add("hidden");
       document.getElementById("homeView").classList.remove("hidden");
       document.getElementById("bottomDock").classList.remove("hidden");
-    });
-
-    document.getElementById("centerPlayBtn").addEventListener("click", () => {
-      const video = document.getElementById("detailVideo");
-      if (isPlaying) {
-        video.pause();
-        isPlaying = false;
-        document.getElementById("centerPlayBtn").textContent = "▶";
-        setControlsVisible(true, false);
-      } else {
-        video.play().catch(() => {});
-        isPlaying = true;
-        document.getElementById("centerPlayBtn").textContent = "❚❚";
-        setControlsVisible(true, true);
-      }
-    });
-
-    document.getElementById("rotateScreenBtn").addEventListener("click", async () => {
-      const stage = document.getElementById("playerStage");
-      try {
-        if (document.fullscreenElement) { await document.exitFullscreen(); exitRotatedStage(); return; }
-        if (stage.requestFullscreen) await stage.requestFullscreen();
-        isRotated = true;
-        stage.classList.add("is-rotated");
-      } catch (_) {
-        isRotated = !isRotated;
-        stage.classList.toggle("is-rotated", isRotated);
-      }
     });
 
     document.querySelectorAll(".match-subtab").forEach(btn => {
